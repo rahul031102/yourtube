@@ -11,8 +11,23 @@ const commentschema = mongoose.Schema(
       ref: "videofiles",
       required: true,
     },
-    commentbody: { type: String },
+    commentbody: { type: String, required: true },
     usercommented: { type: String },
+    city: { type: String, default: "Unknown city" },
+    likes: { type: Number, default: 0 },
+    dislikes: { type: Number, default: 0 },
+    likedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+      },
+    ],
+    dislikedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+      },
+    ],
     commentedon: { type: Date, default: Date.now },
   },
   {

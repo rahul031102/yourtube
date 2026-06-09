@@ -35,11 +35,19 @@ export const UserProvider = ({ children }) => {
       const response = await axiosInstance.post("/user/login", payload);
       login(response.data.result);
     } catch (error) {
+      if (
+        error.code === "auth/popup-closed-by-user" ||
+        error.code === "auth/cancelled-popup-request"
+      ) {
+        return;
+      }
       console.error(error);
     }
   };
   useEffect(() => {
-    const unsubcribe = onAuthStateChanged(auth, async (firebaseuser) => {
+    let mounted = true;
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseuser) => {
+      if (!mounted) return;
       if (firebaseuser) {
         try {
           const payload = {
@@ -48,14 +56,17 @@ export const UserProvider = ({ children }) => {
             image: firebaseuser.photoURL || "https://github.com/shadcn.png",
           };
           const response = await axiosInstance.post("/user/login", payload);
-          login(response.data.result);
+          if (mounted) login(response.data.result);
         } catch (error) {
           console.error(error);
-          logout();
+          if (mounted) logout();
         }
       }
     });
-    return () => unsubcribe();
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, []);
 
   return (
