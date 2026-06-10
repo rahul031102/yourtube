@@ -12,6 +12,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { useUser } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosinstance";
+import UpgradePremium from "@/components/UpgradePremium";
 
 const VideoInfo = ({ video }: any) => {
   const [likes, setlikes] = useState(video.Like || 0);
@@ -21,6 +22,9 @@ const VideoInfo = ({ video }: any) => {
   const [showFullDescription, setShowFullDescription] = useState(false);
   const { user } = useUser();
   const [isWatchLater, setIsWatchLater] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState("");
+  const [showUpgradeCTA, setShowUpgradeCTA] = useState(false);
+  const [downloadLoading, setDownloadLoading] = useState(false);
 
   // const user: any = {
   //   id: "1",
@@ -111,6 +115,47 @@ const VideoInfo = ({ video }: any) => {
       console.log(error);
     }
   };
+
+  const handleDownloadVideo = async () => {
+    if (!user) {
+      setDownloadMessage("Sign in to download videos.");
+      setShowUpgradeCTA(false);
+      return;
+    }
+
+    setDownloadLoading(true);
+    setDownloadMessage("");
+    setShowUpgradeCTA(false);
+
+    try {
+      const res = await axiosInstance.post(`/download/${video._id}`, {
+        userId: user?._id,
+      });
+
+      const downloadPath = res.data.downloadPath?.replace(/\\/g, "/");
+      if (downloadPath) {
+        const url = `${process.env.NEXT_PUBLIC_BACKEND_URL}/${downloadPath}`;
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = video.filename || `${video.videotitle}.mp4`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      setDownloadMessage(res.data.message || "Download started.");
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.message || "Unable to download video.";
+      setDownloadMessage(message);
+      if (error?.response?.status === 403) {
+        setShowUpgradeCTA(true);
+      }
+    } finally {
+      setDownloadLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{video.videotitle}</h1>
@@ -179,9 +224,11 @@ const VideoInfo = ({ video }: any) => {
             variant="ghost"
             size="sm"
             className="bg-gray-100 rounded-full"
+            onClick={handleDownloadVideo}
+            disabled={downloadLoading}
           >
             <Download className="w-5 h-5 mr-2" />
-            Download
+            {downloadLoading ? "Downloading..." : "Download"}
           </Button>
           <Button
             variant="ghost"
@@ -192,6 +239,14 @@ const VideoInfo = ({ video }: any) => {
           </Button>
         </div>
       </div>
+      {downloadMessage && (
+        <p className="text-sm text-yellow-700">{downloadMessage}</p>
+      )}
+      {showUpgradeCTA && user?.plan === "free" && (
+        <div className="mt-4">
+          <UpgradePremium onUpgradeSuccess={() => setShowUpgradeCTA(false)} />
+        </div>
+      )}
       <div className="bg-gray-100 rounded-lg p-4">
         <div className="flex gap-4 text-sm font-medium mb-2">
           <span>{video.views.toLocaleString()} views</span>

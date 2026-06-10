@@ -8,9 +8,13 @@ export const login = async (req, res) => {
     const existingUser = await users.findOne({ email });
 
     if (!existingUser) {
-      const newUser = await users.create({ email, name, image });
+      const newUser = await users.create({ email, name, image, plan: "free" });
       return res.status(201).json({ result: newUser });
     } else {
+      if (!existingUser.plan) {
+        existingUser.plan = "free";
+        await existingUser.save();
+      }
       return res.status(200).json({ result: existingUser });
     }
   } catch (error) {
